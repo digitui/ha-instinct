@@ -30,4 +30,4 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements_test.txt
       - run: pytest -q tests/test_parsing.py
-      - run: pytest -q tests/ha -o asyncio_mode=auto -p no:cacheprovider
+      - run: pytest -q tests/ha -p no:cacheprovider
