@@ -1,0 +1,5 @@
+pytest-homeassistant-custom-component
+hassil
+home-assistant-intents
+pymicro-vad
+pyspeex-noise

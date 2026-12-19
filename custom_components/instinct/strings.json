@@ -1,0 +1,136 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Instinct",
+        "description": "How should Home Assistant message Instinct? Use the same account Instinct already knows you by, so it recognises you.",
+        "menu_options": {
+          "imessage": "iMessage (via BlueBubbles on a Mac)",
+          "whatsapp": "WhatsApp (via WhatsApp Cloud API)",
+          "email": "Email"
+        }
+      },
+      "imessage": {
+        "title": "iMessage via BlueBubbles",
+        "description": "Requires a BlueBubbles server running on a Mac signed in to your Apple ID.",
+        "data": {
+          "instinct_address": "Instinct's phone number or iMessage address",
+          "server_url": "BlueBubbles server URL",
+          "password": "BlueBubbles server password",
+          "send_method": "Send method",
+          "chat_guid": "Chat GUID (optional)"
+        },
+        "data_description": {
+          "instinct_address": "The number you text Instinct on, e.g. +1 415 555 0100.",
+          "server_url": "e.g. http://192.168.1.20:1234",
+          "send_method": "AppleScript works everywhere. Private API is faster but needs it enabled in BlueBubbles.",
+          "chat_guid": "Only if auto-detection fails, e.g. iMessage;-;+14155550100"
+        }
+      },
+      "whatsapp": {
+        "title": "WhatsApp Cloud API",
+        "description": "Requires a Meta developer app with WhatsApp set up.",
+        "data": {
+          "instinct_address": "Instinct's WhatsApp number",
+          "phone_number_id": "Phone number ID",
+          "access_token": "Access token",
+          "app_secret": "App secret (recommended)"
+        },
+        "data_description": {
+          "phone_number_id": "From Meta App Dashboard > WhatsApp > API Setup.",
+          "access_token": "Use a permanent System User token.",
+          "app_secret": "Used to verify that webhooks really come from Meta."
+        }
+      },
+      "whatsapp_webhook": {
+        "title": "Connect the WhatsApp webhook",
+        "description": "In your Meta app go to WhatsApp > Configuration > Webhook, select Edit and enter:\n\n**Callback URL:** `{webhook_url}`\n\n**Verify token:** `{verify_token}`\n\nThen subscribe to the **messages** field. Home Assistant must be reachable from the internet over HTTPS (for example with Home Assistant Cloud)."
+      },
+      "email": {
+        "title": "Email",
+        "description": "Use the mailbox Instinct already knows you by. For Gmail or iCloud, create an app-specific password.",
+        "data": {
+          "instinct_address": "Instinct's email address",
+          "username": "Mailbox username",
+          "password": "Mailbox password",
+          "email_from": "Send from address",
+          "smtp_host": "SMTP server",
+          "smtp_port": "SMTP port",
+          "smtp_security": "SMTP security",
+          "imap_host": "IMAP server",
+          "imap_port": "IMAP port",
+          "subject": "Subject"
+        },
+        "data_description": {
+          "email_from": "Defaults to the username.",
+          "smtp_host": "e.g. smtp.gmail.com",
+          "imap_host": "e.g. imap.gmail.com"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect. Check the server details.",
+      "invalid_auth": "The credentials were rejected.",
+      "unknown": "Unexpected error. Check the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This Instinct connection is already set up.",
+      "reconfigure_successful": "Connection updated.",
+      "unique_id_mismatch": "To change Instinct's address, add a new connection instead."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instinct options",
+        "data": {
+          "reply_wait": "Wait for reply (voice)",
+          "announce_late_replies": "Announce late replies",
+          "announce_entities": "Always announce Instinct's messages on",
+          "message_prefix": "Message prefix",
+          "scan_interval": "Check for replies every"
+        },
+        "data_description": {
+          "reply_wait": "How long a voice request waits for Instinct to answer before saying it will tell you later.",
+          "announce_late_replies": "Speak replies that arrive later on the voice satellite you asked from.",
+          "announce_entities": "Voice satellites that announce every message from Instinct.",
+          "message_prefix": "Optional text added to the start of every message, e.g. \"[Home] \"."
+        }
+      }
+    }
+  },
+  "selector": {
+    "send_method": {
+      "options": { "apple-script": "AppleScript", "private-api": "Private API" }
+    },
+    "smtp_security": {
+      "options": { "starttls": "STARTTLS", "ssl": "SSL/TLS", "none": "None" }
+    }
+  },
+  "entity": {
+    "notify": { "message": { "name": "Message" } },
+    "sensor": {
+      "last_reply": { "name": "Last reply" },
+      "last_sent": { "name": "Last sent" }
+    }
+  },
+  "services": {
+    "ask": {
+      "name": "Ask Instinct",
+      "description": "Send a message to Instinct and wait for its reply.",
+      "fields": {
+        "message": { "name": "Message", "description": "What to ask or tell Instinct." },
+        "timeout": { "name": "Timeout", "description": "How long to wait for a reply." },
+        "config_entry_id": { "name": "Connection", "description": "Which Instinct connection to use." }
+      }
+    },
+    "send": {
+      "name": "Send to Instinct",
+      "description": "Send a message to Instinct without waiting.",
+      "fields": {
+        "message": { "name": "Message", "description": "What to tell Instinct." },
+        "config_entry_id": { "name": "Connection", "description": "Which Instinct connection to use." }
+      }
+    }
+  }
+}

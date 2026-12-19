@@ -1,0 +1,39 @@
+blueprint:
+  name: Ask Instinct by voice
+  description: >-
+    Say "ask Instinct to ..." (or your own phrases) to any voice assistant.
+    The request goes to Instinct and its reply is spoken back. Your normal
+    voice assistant keeps handling everything else.
+  domain: automation
+  author: ha-instinct
+  input:
+    sentences:
+      name: Trigger sentences
+      description: Must contain {request}.
+      default:
+        - "ask instinct [to] {request}"
+        - "tell instinct [to] {request}"
+        - "have instinct {request}"
+      selector:
+        text:
+          multiple: true
+    timeout:
+      name: Wait for reply
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 120
+          unit_of_measurement: s
+mode: parallel
+triggers:
+  - trigger: conversation
+    command: !input sentences
+actions:
+  - action: instinct.ask
+    data:
+      message: "{{ trigger.slots.request }}"
+      timeout: !input timeout
+    response_variable: instinct
+  - set_conversation_response: >-
+      {% if instinct.answered %}{{ instinct.reply }}{% else %}I've sent that to Instinct. Its reply will show up in your messages.{% endif %}
