@@ -24,7 +24,7 @@
         },
         "data_description": {
           "instinct_address": "The number you text Instinct on, e.g. +1 415 555 0100.",
-          "server_url": "e.g. http://192.168.1.20:1234",
+          "server_url": "Address and port of your BlueBubbles server on your network.",
           "send_method": "AppleScript works everywhere. Private API is faster but needs it enabled in BlueBubbles.",
           "chat_guid": "Only if auto-detection fails, e.g. iMessage;-;+14155550100"
         }
@@ -71,7 +71,7 @@
       },
       "telegram": {
         "title": "Telegram",
-        "description": "Home Assistant signs in to **your own** Telegram account through Telegram's official API, so Instinct sees messages coming from you.\n\nGet an API ID and API hash at [my.telegram.org](https://my.telegram.org) → API development tools. Telegram will then send you a login code.",
+        "description": "Home Assistant signs in to **your own** Telegram account through Telegram's official API, so Instinct sees messages coming from you.\n\nGet an API ID and API hash at {api_url} → API development tools. Telegram will then send you a login code.",
         "data": {
           "instinct_address": "Instinct on Telegram",
           "phone": "Your Telegram phone number",
@@ -99,7 +99,7 @@
       },
       "signal": {
         "title": "Signal",
-        "description": "Requires [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) (Docker or the Home Assistant add-on). Home Assistant becomes a linked device of **your own** Signal account, like Signal Desktop. For instant replies, run it with `MODE=json-rpc`.",
+        "description": "Requires signal-cli-rest-api ({docs_url}), run in Docker or as a Home Assistant add-on. Home Assistant becomes a linked device of **your own** Signal account, like Signal Desktop. For instant replies, run it with `MODE=json-rpc`.",
         "data": {
           "instinct_address": "Instinct's Signal number",
           "signal_number": "Your Signal number",
@@ -108,7 +108,7 @@
         "data_description": {
           "instinct_address": "The number you message Instinct on in Signal (or its Signal UUID).",
           "signal_number": "With country code, e.g. +64 21 123 4567.",
-          "server_url": "e.g. http://192.168.1.10:8080"
+          "server_url": "Address and port of your signal-cli-rest-api server, usually port 8080."
         }
       },
       "signal_link": {

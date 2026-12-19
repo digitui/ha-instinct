@@ -92,6 +92,10 @@ TITLES = {
     CHANNEL_WHATSAPP: "WhatsApp",
     CHANNEL_EMAIL: "Email",
 }
+PLACEHOLDERS = {
+    CHANNEL_TELEGRAM: {"api_url": "https://my.telegram.org"},
+    CHANNEL_SIGNAL: {"docs_url": "https://github.com/bbernhard/signal-cli-rest-api"},
+}
 SECRET_KEYS = (CONF_PASSWORD, CONF_ACCESS_TOKEN, CONF_APP_SECRET, CONF_API_HASH, CONF_SESSION)
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -388,6 +392,7 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
                         SCHEMAS[channel](), user_input
                     ),
                     errors=errors,
+                    description_placeholders=PLACEHOLDERS.get(channel),
                 )
 
             cls = await self.hass.async_add_import_executor_job(channel_class, channel)
@@ -424,6 +429,7 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id=channel,
             data_schema=self.add_suggested_values_to_schema(SCHEMAS[channel](), suggested),
             errors=errors,
+            description_placeholders=PLACEHOLDERS.get(channel),
         )
 
     async def async_step_whatsapp_webhook(
