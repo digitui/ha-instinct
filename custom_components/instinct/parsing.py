@@ -169,3 +169,49 @@ def parse_bluebubbles_messages(
             text = "[attachment]"
         out.append({"id": guid, "text": text, "timestamp": created})
     return sorted(out, key=lambda m: m["timestamp"])
+
+
+def parse_signal_envelope(item: dict[str, Any]) -> dict[str, Any] | None:
+    """Turn one signal-cli-rest-api receive item into a message dict.
+
+    Returns None for receipts, typing indicators, sync copies of our own
+    messages and anything without text.
+    """
+    env = item.get("envelope") if isinstance(item, dict) else None
+    if not isinstance(env, dict):
+        return None
+    data = env.get("dataMessage")
+    if not isinstance(data, dict):
+        return None
+    text = (data.get("message") or "").strip()
+    if not text:
+        if data.get("attachments"):
+            text = "[attachment]"
+        else:
+            return None
+    return {
+        "id": f"{env.get('sourceUuid') or env.get('source')}:{env.get('timestamp')}",
+        "number": env.get("sourceNumber") or "",
+        "uuid": env.get("sourceUuid") or "",
+        "source": env.get("source") or "",
+        "name": env.get("sourceName") or "",
+        "text": text,
+        "timestamp": env.get("timestamp") or data.get("timestamp") or 0,
+        "group": bool(data.get("groupInfo") or data.get("groupV2")),
+    }
+
+
+def signal_sender_matches(msg: dict[str, Any], instinct: str) -> bool:
+    """Match Instinct by phone number or Signal UUID."""
+    instinct = (instinct or "").strip()
+    if not instinct:
+        return False
+    if msg.get("uuid") and msg["uuid"].lower() == instinct.lower():
+        return True
+    for key in ("number", "source"):
+        value = msg.get(key) or ""
+        if value and value.startswith("+") and same_address(value, instinct):
+            return True
+        if value and value.lower() == instinct.lower():
+            return True
+    return False

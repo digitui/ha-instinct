@@ -1,14 +1,24 @@
 {
   "domain": "instinct",
   "name": "Instinct",
-  "after_dependencies": ["assist_pipeline", "assist_satellite"],
-  "codeowners": ["@digitui"],
+  "after_dependencies": [
+    "assist_pipeline",
+    "assist_satellite"
+  ],
+  "codeowners": [
+    "@digitui"
+  ],
   "config_flow": true,
-  "dependencies": ["conversation", "webhook"],
+  "dependencies": [
+    "conversation",
+    "webhook"
+  ],
   "documentation": "https://github.com/digitui/ha-instinct",
   "integration_type": "service",
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/digitui/ha-instinct/issues",
-  "requirements": [],
-  "version": "1.0.0"
+  "requirements": [
+    "telethon==1.46.0"
+  ],
+  "version": "1.1.0"
 }

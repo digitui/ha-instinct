@@ -5,9 +5,11 @@
         "title": "Connect to Instinct",
         "description": "How should Home Assistant message Instinct? Use the same account Instinct already knows you by, so it recognises you.",
         "menu_options": {
+          "telegram": "Telegram (your own account)",
+          "signal": "Signal (linked device, via signal-cli-rest-api)",
           "imessage": "iMessage (via BlueBubbles on a Mac)",
-          "whatsapp": "WhatsApp (via WhatsApp Cloud API)",
-          "email": "Email"
+          "email": "Email",
+          "whatsapp": "WhatsApp (Cloud API, limited regions)"
         }
       },
       "imessage": {
@@ -29,7 +31,7 @@
       },
       "whatsapp": {
         "title": "WhatsApp Cloud API",
-        "description": "Requires a Meta developer app with WhatsApp set up.",
+        "description": "Requires a Meta developer app with WhatsApp set up. Note: since 14 December 2026 Meta blocks general AI assistants on the WhatsApp Business Platform, and Instinct is only on WhatsApp in some regions (Europe, Brazil, Turkey).",
         "data": {
           "instinct_address": "Instinct's WhatsApp number",
           "phone_number_id": "Phone number ID",
@@ -66,17 +68,66 @@
           "smtp_host": "e.g. smtp.gmail.com",
           "imap_host": "e.g. imap.gmail.com"
         }
+      },
+      "telegram": {
+        "title": "Telegram",
+        "description": "Home Assistant signs in to **your own** Telegram account through Telegram's official API, so Instinct sees messages coming from you.\n\nGet an API ID and API hash at [my.telegram.org](https://my.telegram.org) → API development tools. Telegram will then send you a login code.",
+        "data": {
+          "instinct_address": "Instinct on Telegram",
+          "phone": "Your Telegram phone number",
+          "api_id": "API ID",
+          "api_hash": "API hash"
+        },
+        "data_description": {
+          "instinct_address": "Instinct's @username or t.me link, as shown in your Telegram chat with it.",
+          "phone": "With country code, e.g. +64 21 123 4567."
+        }
+      },
+      "telegram_code": {
+        "title": "Enter your Telegram login code",
+        "description": "Telegram sent a login code for {phone}, usually as a message in the Telegram app from \"Telegram\".",
+        "data": {
+          "code": "Login code"
+        }
+      },
+      "telegram_password": {
+        "title": "Two-step verification",
+        "description": "Your Telegram account has a cloud password. Enter it to finish signing in. It is only sent to Telegram and is not stored.",
+        "data": {
+          "password": "Cloud password"
+        }
+      },
+      "signal": {
+        "title": "Signal",
+        "description": "Requires [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) (Docker or the Home Assistant add-on). Home Assistant becomes a linked device of **your own** Signal account, like Signal Desktop. For instant replies, run it with `MODE=json-rpc`.",
+        "data": {
+          "instinct_address": "Instinct's Signal number",
+          "signal_number": "Your Signal number",
+          "server_url": "signal-cli-rest-api URL"
+        },
+        "data_description": {
+          "instinct_address": "The number you message Instinct on in Signal (or its Signal UUID).",
+          "signal_number": "With country code, e.g. +64 21 123 4567.",
+          "server_url": "e.g. http://192.168.1.10:8080"
+        }
+      },
+      "signal_link": {
+        "title": "Link Signal",
+        "description": "{number} isn't linked to the signal-cli-rest-api server yet.\n\n1. On your phone open Signal → **Settings → Linked devices → Link new device**.\n2. Scan this code (refresh this page for a new one if it expires):\n\n![Signal link QR code]({qr_url})\n\nIf the image doesn't show, open {qr_url} in a browser.\n\n3. When your phone says it's linked, press **Submit**."
       }
     },
     "error": {
       "cannot_connect": "Could not connect. Check the server details.",
       "invalid_auth": "The credentials were rejected.",
-      "unknown": "Unexpected error. Check the Home Assistant log."
+      "unknown": "Unexpected error. Check the Home Assistant log.",
+      "signal_not_linked": "Not linked yet. Scan the code with Signal on your phone, then press Submit.",
+      "invalid_code": "That code is wrong or has expired."
     },
     "abort": {
       "already_configured": "This Instinct connection is already set up.",
       "reconfigure_successful": "Connection updated.",
-      "unique_id_mismatch": "To change Instinct's address, add a new connection instead."
+      "unique_id_mismatch": "To change Instinct's address, add a new connection instead.",
+      "telegram_peer_not_found": "Signed in, but couldn't find {peer} on Telegram. Use Instinct's @username, or send it a message from your phone first, then try again."
     }
   },
   "options": {
@@ -101,17 +152,32 @@
   },
   "selector": {
     "send_method": {
-      "options": { "apple-script": "AppleScript", "private-api": "Private API" }
+      "options": {
+        "apple-script": "AppleScript",
+        "private-api": "Private API"
+      }
     },
     "smtp_security": {
-      "options": { "starttls": "STARTTLS", "ssl": "SSL/TLS", "none": "None" }
+      "options": {
+        "starttls": "STARTTLS",
+        "ssl": "SSL/TLS",
+        "none": "None"
+      }
     }
   },
   "entity": {
-    "notify": { "message": { "name": "Message" } },
+    "notify": {
+      "message": {
+        "name": "Message"
+      }
+    },
     "sensor": {
-      "last_reply": { "name": "Last reply" },
-      "last_sent": { "name": "Last sent" }
+      "last_reply": {
+        "name": "Last reply"
+      },
+      "last_sent": {
+        "name": "Last sent"
+      }
     }
   },
   "services": {
@@ -119,17 +185,32 @@
       "name": "Ask Instinct",
       "description": "Send a message to Instinct and wait for its reply.",
       "fields": {
-        "message": { "name": "Message", "description": "What to ask or tell Instinct." },
-        "timeout": { "name": "Timeout", "description": "How long to wait for a reply." },
-        "config_entry_id": { "name": "Connection", "description": "Which Instinct connection to use." }
+        "message": {
+          "name": "Message",
+          "description": "What to ask or tell Instinct."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "How long to wait for a reply."
+        },
+        "config_entry_id": {
+          "name": "Connection",
+          "description": "Which Instinct connection to use."
+        }
       }
     },
     "send": {
       "name": "Send to Instinct",
       "description": "Send a message to Instinct without waiting.",
       "fields": {
-        "message": { "name": "Message", "description": "What to tell Instinct." },
-        "config_entry_id": { "name": "Connection", "description": "Which Instinct connection to use." }
+        "message": {
+          "name": "Message",
+          "description": "What to tell Instinct."
+        },
+        "config_entry_id": {
+          "name": "Connection",
+          "description": "Which Instinct connection to use."
+        }
       }
     }
   }

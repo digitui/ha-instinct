@@ -98,7 +98,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: InstinctConfigEntry) -> bool:
     """Set up an Instinct connection."""
-    channel = channel_class(entry.data[CONF_CHANNEL])(hass, entry.data, entry.options)
+    # Channel modules (e.g. Telethon for Telegram) are imported off the event loop
+    cls = await hass.async_add_import_executor_job(channel_class, entry.data[CONF_CHANNEL])
+    channel = cls(hass, entry.data, entry.options)
     try:
         await channel.async_validate()
     except ChannelAuthError as err:

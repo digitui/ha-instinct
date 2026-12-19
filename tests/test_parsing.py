@@ -79,3 +79,26 @@ def test_bluebubbles_filtering():
     ]
     out = p.parse_bluebubbles_messages(data, {"seen"}, 1000)
     assert [m["text"] for m in out] == ["First", "[attachment]", "Second"]
+
+
+def test_signal_envelopes():
+    instinct = "+14155550100"
+    items = [
+        {"envelope": {"source": "+14155550100", "sourceNumber": "+14155550100",
+                      "sourceUuid": "abc-uuid", "sourceName": "Instinct", "timestamp": 1,
+                      "dataMessage": {"timestamp": 1, "message": "Ride booked, 6 min away"}},
+         "account": "+6421000000"},
+        {"envelope": {"source": "+14155550100", "timestamp": 2,
+                      "receiptMessage": {"isDelivery": True}}},
+        {"envelope": {"source": "+14155550100", "timestamp": 3, "typingMessage": {}}},
+        {"envelope": {"source": "+6421000000", "timestamp": 4,
+                      "syncMessage": {"sentMessage": {"message": "my own"}}}},
+        {"envelope": {"sourceUuid": "abc-uuid", "timestamp": 5,
+                      "dataMessage": {"message": "", "attachments": [{"id": "x"}]}}},
+    ]
+    msgs = [m for m in (p.parse_signal_envelope(i) for i in items) if m]
+    assert [m["text"] for m in msgs] == ["Ride booked, 6 min away", "[attachment]"]
+    assert p.signal_sender_matches(msgs[0], instinct)
+    assert p.signal_sender_matches(msgs[1], "ABC-UUID")  # by UUID, case-insensitive
+    assert not p.signal_sender_matches(msgs[0], "+14155550199")
+    assert p.parse_signal_envelope({"nope": 1}) is None

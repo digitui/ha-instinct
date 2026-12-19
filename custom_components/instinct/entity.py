@@ -13,7 +13,13 @@ if TYPE_CHECKING:
     from . import InstinctConfigEntry
     from .bridge import InstinctBridge
 
-CHANNEL_NAMES = {"imessage": "iMessage", "whatsapp": "WhatsApp", "email": "Email"}
+CHANNEL_NAMES = {
+    "imessage": "iMessage",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "signal": "Signal",
+    "telegram": "Telegram",
+}
 
 
 class InstinctEntity(Entity):

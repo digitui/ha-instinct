@@ -9,7 +9,15 @@ CONF_CHANNEL = "channel"
 CHANNEL_EMAIL = "email"
 CHANNEL_IMESSAGE = "imessage"
 CHANNEL_WHATSAPP = "whatsapp"
-CHANNELS = [CHANNEL_IMESSAGE, CHANNEL_WHATSAPP, CHANNEL_EMAIL]
+CHANNEL_SIGNAL = "signal"
+CHANNEL_TELEGRAM = "telegram"
+CHANNELS = [
+    CHANNEL_TELEGRAM,
+    CHANNEL_SIGNAL,
+    CHANNEL_IMESSAGE,
+    CHANNEL_EMAIL,
+    CHANNEL_WHATSAPP,
+]
 
 # Who Instinct is on the chosen channel (phone number, Apple ID email or email address)
 CONF_INSTINCT_ADDRESS = "instinct_address"
@@ -41,6 +49,17 @@ CONF_VERIFY_TOKEN = "verify_token"
 CONF_APP_SECRET = "app_secret"
 CONF_WEBHOOK_ID = "webhook_id"
 WHATSAPP_GRAPH_URL = "https://graph.facebook.com/v26.0"
+
+# Signal (signal-cli-rest-api)
+CONF_SIGNAL_NUMBER = "signal_number"  # your own Signal number, linked on the server
+SIGNAL_DEVICE_NAME = "Home Assistant"
+
+# Telegram (Telethon, your own account)
+CONF_API_ID = "api_id"
+CONF_API_HASH = "api_hash"
+CONF_PHONE = "phone"
+CONF_SESSION = "session"
+CONF_CODE = "code"
 
 # Options
 CONF_REPLY_WAIT = "reply_wait"

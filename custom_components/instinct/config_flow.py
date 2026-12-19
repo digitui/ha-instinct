@@ -39,8 +39,18 @@ from .channels import ChannelAuthError, ChannelError, channel_class
 from .const import (
     CHANNEL_EMAIL,
     CHANNEL_IMESSAGE,
+    CHANNEL_SIGNAL,
+    CHANNEL_TELEGRAM,
     CHANNEL_WHATSAPP,
+    CHANNELS,
     CONF_ACCESS_TOKEN,
+    CONF_API_HASH,
+    CONF_API_ID,
+    CONF_CODE,
+    CONF_PHONE,
+    CONF_SESSION,
+    CONF_SIGNAL_NUMBER,
+    SIGNAL_DEVICE_NAME,
     CONF_ANNOUNCE_ENTITIES,
     CONF_ANNOUNCE_LATE,
     CONF_APP_SECRET,
@@ -75,7 +85,14 @@ from .const import (
 )
 from .parsing import normalize_phone
 
-TITLES = {CHANNEL_IMESSAGE: "iMessage", CHANNEL_WHATSAPP: "WhatsApp", CHANNEL_EMAIL: "Email"}
+TITLES = {
+    CHANNEL_TELEGRAM: "Telegram",
+    CHANNEL_SIGNAL: "Signal",
+    CHANNEL_IMESSAGE: "iMessage",
+    CHANNEL_WHATSAPP: "WhatsApp",
+    CHANNEL_EMAIL: "Email",
+}
+SECRET_KEYS = (CONF_PASSWORD, CONF_ACCESS_TOKEN, CONF_APP_SECRET, CONF_API_HASH, CONF_SESSION)
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
@@ -139,7 +156,30 @@ def _email_schema() -> vol.Schema:
     )
 
 
+def _signal_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_INSTINCT_ADDRESS): TextSelector(),
+            vol.Required(CONF_SIGNAL_NUMBER): TEL,
+            vol.Required(CONF_SERVER_URL, default="http://localhost:8080"): URL,
+        }
+    )
+
+
+def _telegram_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_INSTINCT_ADDRESS): TextSelector(),
+            vol.Required(CONF_PHONE): TEL,
+            vol.Required(CONF_API_ID): TextSelector(),
+            vol.Required(CONF_API_HASH): PASSWORD,
+        }
+    )
+
+
 SCHEMAS = {
+    CHANNEL_SIGNAL: _signal_schema,
+    CHANNEL_TELEGRAM: _telegram_schema,
     CHANNEL_IMESSAGE: _imessage_schema,
     CHANNEL_WHATSAPP: _whatsapp_schema,
     CHANNEL_EMAIL: _email_schema,
@@ -153,12 +193,12 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
+        self._tg_client: Any = None
+        self._tg_hash: str | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Pick how to reach Instinct."""
-        return self.async_show_menu(
-            step_id="user", menu_options=[CHANNEL_IMESSAGE, CHANNEL_WHATSAPP, CHANNEL_EMAIL]
-        )
+        return self.async_show_menu(step_id="user", menu_options=CHANNELS)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -176,6 +216,128 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_email(self, user_input=None) -> ConfigFlowResult:
         return await self._async_channel_step(CHANNEL_EMAIL, user_input)
 
+    async def async_step_signal(self, user_input=None) -> ConfigFlowResult:
+        return await self._async_channel_step(CHANNEL_SIGNAL, user_input)
+
+    async def async_step_telegram(self, user_input=None) -> ConfigFlowResult:
+        return await self._async_channel_step(CHANNEL_TELEGRAM, user_input)
+
+    # ----- Signal: link Home Assistant as a device if needed -----
+
+    async def async_step_signal_link(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show a QR code to link signal-cli as a device of the user's Signal account."""
+        from .channels.signal import SignalNotLinked
+
+        cls = await self.hass.async_add_import_executor_job(channel_class, CHANNEL_SIGNAL)
+        channel = cls(self.hass, self._data, {})
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                await channel.async_validate()
+            except SignalNotLinked:
+                errors["base"] = "signal_not_linked"
+            except ChannelError:
+                errors["base"] = "cannot_connect"
+            else:
+                return await self._async_finish()
+        return self.async_show_form(
+            step_id="signal_link",
+            data_schema=vol.Schema({}),
+            errors=errors,
+            description_placeholders={
+                "qr_url": channel.link_url(SIGNAL_DEVICE_NAME),
+                "number": self._data[CONF_SIGNAL_NUMBER],
+            },
+        )
+
+    # ----- Telegram: log in with a code (and 2FA password if set) -----
+
+    async def _async_telegram_start(self) -> ConfigFlowResult:
+        from .channels import telegram as tg
+
+        if self._tg_client is not None:
+            await self._tg_client.disconnect()
+        self._tg_client = tg.new_client(self._data[CONF_API_ID], self._data[CONF_API_HASH])
+        self._tg_hash = await tg.async_send_code(self._tg_client, self._data[CONF_PHONE])
+        return await self.async_step_telegram_code()
+
+    async def async_step_telegram_code(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        from .channels import telegram as tg
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                session = await tg.async_sign_in_code(
+                    self._tg_client, self._data[CONF_PHONE], user_input[CONF_CODE], self._tg_hash
+                )
+            except tg.TelegramPasswordNeeded:
+                return await self.async_step_telegram_password()
+            except tg.TelegramCodeInvalid:
+                errors["base"] = "invalid_code"
+            except ChannelError:
+                errors["base"] = "cannot_connect"
+            else:
+                return await self._async_telegram_done(session)
+        return self.async_show_form(
+            step_id="telegram_code",
+            data_schema=vol.Schema({vol.Required(CONF_CODE): TextSelector()}),
+            errors=errors,
+            description_placeholders={"phone": self._data[CONF_PHONE]},
+        )
+
+    async def async_step_telegram_password(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        from .channels import telegram as tg
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                session = await tg.async_sign_in_password(
+                    self._tg_client, user_input[CONF_PASSWORD]
+                )
+            except ChannelAuthError:
+                errors["base"] = "invalid_auth"
+            except ChannelError:
+                errors["base"] = "cannot_connect"
+            else:
+                return await self._async_telegram_done(session)
+        return self.async_show_form(
+            step_id="telegram_password",
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD}),
+            errors=errors,
+        )
+
+    async def _async_telegram_done(self, session: str) -> ConfigFlowResult:
+        await self._tg_client.disconnect()
+        self._tg_client = None
+        self._data[CONF_SESSION] = session
+        # Check Instinct can be found with the new session
+        cls = await self.hass.async_add_import_executor_job(channel_class, CHANNEL_TELEGRAM)
+        channel = cls(self.hass, self._data, {})
+        try:
+            await channel.async_validate()
+        except ChannelError as err:
+            LOGGER.warning("Telegram logged in but Instinct not found: %s", err)
+            return self.async_abort(
+                reason="telegram_peer_not_found",
+                description_placeholders={"peer": self._data[CONF_INSTINCT_ADDRESS]},
+            )
+        finally:
+            await channel.async_stop()
+        return await self._async_finish()
+
+    async def _async_finish(self) -> ConfigFlowResult:
+        if self.source == SOURCE_RECONFIGURE:
+            return self.async_update_reload_and_abort(
+                self._get_reconfigure_entry(), data=self._data
+            )
+        return self._create()
+
     async def _async_channel_step(
         self, channel: str, user_input: dict[str, Any] | None
     ) -> ConfigFlowResult:
@@ -191,9 +353,19 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
             if CONF_SERVER_URL in data:
                 data[CONF_SERVER_URL] = data[CONF_SERVER_URL].rstrip("/")
             address = data[CONF_INSTINCT_ADDRESS].strip()
-            data[CONF_INSTINCT_ADDRESS] = (
-                address.lower() if channel == CHANNEL_EMAIL else normalize_phone(address)
-            )
+            if channel == CHANNEL_EMAIL:
+                data[CONF_INSTINCT_ADDRESS] = address.lower()
+            elif channel == CHANNEL_TELEGRAM:
+                data[CONF_INSTINCT_ADDRESS] = address.removeprefix("https://t.me/")
+            elif "@" in address or address.startswith("+") or address.replace(" ", "").replace("-", "").replace("(", "").replace(")", "").isdigit():
+                data[CONF_INSTINCT_ADDRESS] = normalize_phone(address)
+            else:  # Signal UUID
+                data[CONF_INSTINCT_ADDRESS] = address.lower()
+            for key in (CONF_SIGNAL_NUMBER, CONF_PHONE):
+                if key in data:
+                    data[key] = normalize_phone(data[key])
+            if CONF_API_ID in data:
+                data[CONF_API_ID] = str(data[CONF_API_ID]).strip()
 
             await self.async_set_unique_id(f"{channel}_{data[CONF_INSTINCT_ADDRESS]}")
             if reconfiguring:
@@ -201,11 +373,32 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 self._abort_if_unique_id_configured()
 
+            if channel == CHANNEL_TELEGRAM:
+                self._data = data
+                try:
+                    return await self._async_telegram_start()
+                except ChannelAuthError:
+                    errors["base"] = "invalid_auth"
+                except ChannelError as err:
+                    LOGGER.debug("Telegram login failed: %s", err)
+                    errors["base"] = "cannot_connect"
+                return self.async_show_form(
+                    step_id=channel,
+                    data_schema=self.add_suggested_values_to_schema(
+                        SCHEMAS[channel](), user_input
+                    ),
+                    errors=errors,
+                )
+
+            cls = await self.hass.async_add_import_executor_job(channel_class, channel)
             try:
-                await channel_class(channel)(self.hass, data, {}).async_validate()
+                await cls(self.hass, data, {}).async_validate()
             except ChannelAuthError:
                 errors["base"] = "invalid_auth"
             except ChannelError as err:
+                if channel == CHANNEL_SIGNAL and type(err).__name__ == "SignalNotLinked":
+                    self._data = data
+                    return await self.async_step_signal_link()
                 LOGGER.debug("Instinct validation failed: %s", err)
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001
@@ -225,7 +418,7 @@ class InstinctConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self._create()
 
         suggested = user_input or {
-            k: v for k, v in existing.items() if k not in (CONF_PASSWORD, CONF_ACCESS_TOKEN, CONF_APP_SECRET)
+            k: v for k, v in existing.items() if k not in SECRET_KEYS
         }
         return self.async_show_form(
             step_id=channel,
@@ -298,7 +491,7 @@ class InstinctOptionsFlow(OptionsFlow):
                 CONF_PREFIX, description={"suggested_value": opts.get(CONF_PREFIX)}
             ): TextSelector(),
         }
-        if self.config_entry.data[CONF_CHANNEL] != CHANNEL_WHATSAPP:
+        if self.config_entry.data[CONF_CHANNEL] in (CHANNEL_EMAIL, CHANNEL_IMESSAGE, CHANNEL_SIGNAL):
             fields[
                 vol.Required(
                     CONF_SCAN_INTERVAL, default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)

@@ -7,7 +7,13 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from ..const import CHANNEL_EMAIL, CHANNEL_IMESSAGE, CHANNEL_WHATSAPP
+from ..const import (
+    CHANNEL_EMAIL,
+    CHANNEL_IMESSAGE,
+    CHANNEL_SIGNAL,
+    CHANNEL_TELEGRAM,
+    CHANNEL_WHATSAPP,
+)
 
 # on_message(text, metadata)
 MessageCallback = Callable[[str, dict[str, Any]], None]
@@ -70,4 +76,12 @@ def channel_class(channel: str) -> type[Channel]:
         from .whatsapp import WhatsAppChannel
 
         return WhatsAppChannel
+    if channel == CHANNEL_SIGNAL:
+        from .signal import SignalChannel
+
+        return SignalChannel
+    if channel == CHANNEL_TELEGRAM:
+        from .telegram import TelegramChannel
+
+        return TelegramChannel
     raise ValueError(f"Unknown channel {channel}")

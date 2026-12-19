@@ -2,7 +2,7 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 
-Talk to [Instinct](https://instinct.com), the personal assistant you text, from Home Assistant, including **by voice**. Home Assistant messages Instinct for you over **iMessage**, **WhatsApp** or **email**, and reads its replies back.
+Talk to [Instinct](https://instinct.com), the personal assistant you text, from Home Assistant, including **by voice**. Home Assistant messages Instinct for you over **Telegram**, **Signal**, **iMessage**, **email** or **WhatsApp**, and reads its replies back.
 
 > Instinct has no public API. This integration messages it the same way you would, as a contact. It is not affiliated with Instinct.
 
@@ -26,15 +26,46 @@ Then go to **Settings → Devices & services → Add integration → Instinct** 
 
 ## Choose a channel
 
-Instinct knows you by the phone number or email you signed up with. **Send from that same identity** if you want Instinct to treat messages as coming from you.
+Instinct knows you by the account you signed up with. **Send from that same identity** if you want Instinct to treat messages as coming from you.
 
 | Channel | Sends as you? | Needs | Reply speed |
 |---|---|---|---|
-| **iMessage** ⭐ | ✅ your Apple ID | An always-on Mac running BlueBubbles | ~seconds (polls every 10 s by default) |
-| **Email** | ✅ your mailbox | IMAP/SMTP access (app password) | ~seconds (polls every 10 s by default) |
-| **WhatsApp** | ⚠️ a separate business number | Meta developer app, public HTTPS URL | instant (webhook) |
+| **Telegram** ⭐ | ✅ your account (official API) | API ID and hash from my.telegram.org | instant |
+| **Signal** ⭐ | ✅ linked device | signal-cli-rest-api (Docker or add-on) | instant (json-rpc mode) or polled |
+| **iMessage** | ✅ your Apple ID | An always-on Mac running BlueBubbles | ~seconds (polled) |
+| **Email** | ✅ your mailbox | IMAP/SMTP access (app password) | ~seconds (polled) |
+| **WhatsApp** | ⚠️ a separate business number | Meta developer app, public HTTPS URL | instant |
 
-### iMessage (recommended)
+> **WhatsApp note:** since 14 December 2026, Meta has blocked general-purpose AI assistants from the WhatsApp Business Platform. Instinct now stays on WhatsApp only in Europe, Brazil and Turkey. Elsewhere, use Telegram or Signal.
+
+### Telegram (recommended)
+
+Home Assistant signs in to your own Telegram account through Telegram's official API (using [Telethon](https://github.com/LonamiWebs/Telethon)), the same way Telegram Desktop does.
+
+1. Go to [my.telegram.org](https://my.telegram.org) → **API development tools** and create an app. Copy the **API ID** and **API hash**.
+2. In Home Assistant choose **Telegram**, then enter Instinct's **@username** (or `t.me/...` link), your phone number, and the API ID and hash.
+3. Enter the login code Telegram sends you. If you use two-step verification, enter your cloud password. It's sent to Telegram only and is never stored.
+4. A **Home Assistant** session appears under Telegram → Settings → Devices, where you can revoke it at any time.
+
+Replies arrive instantly. Nothing runs outside Home Assistant.
+
+### Signal (recommended)
+
+Signal has no official API, so this uses [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api), the same server Home Assistant's built-in Signal Messenger integration uses. Home Assistant becomes a **linked device** on your own account, like Signal Desktop, so your phone stays your main device.
+
+1. Run signal-cli-rest-api, for example:
+   ```bash
+   docker run -d --name signal-api -p 8080:8080 \
+     -v $HOME/.local/share/signal-api:/home/.local/share/signal-cli \
+     -e MODE=json-rpc bbernhard/signal-cli-rest-api
+   ```
+   `MODE=json-rpc` gives instant replies over a websocket. Other modes work too, but replies are polled.
+2. In Home Assistant choose **Signal** and enter Instinct's Signal number, your Signal number and the server URL.
+3. If your number isn't linked yet, Home Assistant shows a QR code. On your phone open Signal → **Settings → Linked devices → Link new device**, scan it, then press **Submit**.
+
+Don't also set `AUTO_RECEIVE_SCHEDULE` on the server, or it may consume Instinct's replies before Home Assistant sees them.
+
+### iMessage
 
 1. On a Mac signed in to your Apple ID, install the [BlueBubbles server](https://bluebubbles.app/install/) and set a server password.
 2. Make sure Home Assistant can reach it, e.g. `http://192.168.1.20:1234`.
@@ -61,6 +92,8 @@ No webhooks or port forwarding are needed. Replies are fetched by polling.
 Only new mail from Instinct's address is read. Each one is marked as read, and quoted text is stripped. Mail already in your inbox when Home Assistant starts is ignored.
 
 ### WhatsApp
+
+**Check first that Instinct is still on WhatsApp in your region (see the note above).**
 
 This uses Meta's official **WhatsApp Cloud API**, which needs a **WhatsApp Business phone number** of its own (not your personal WhatsApp). Before choosing it, know that:
 
@@ -94,7 +127,7 @@ Import `blueprints/automation/instinct/ask_instinct.yaml` and create an automati
 - **Announce late replies**: speaks the reply on the satellite you asked from when it arrives.
 - **Always announce on**: satellites that speak *every* message Instinct sends.
 - **Message prefix**: e.g. `[Home] `, so you can tell these messages apart in your chat history.
-- **Check for replies every**: polling interval for iMessage and email.
+- **Check for replies every**: polling interval for iMessage, email and Signal (non-json-rpc).
 
 Use **Reconfigure** on the integration to change servers or passwords.
 
